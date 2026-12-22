@@ -8,6 +8,7 @@
 #include "settings.h"
 #include "graphics.h"
 #include "music.h"
+#include "media.h"
 
 // Get current time in seconds with sub-second precision
 double get_time_now(void) {
@@ -31,34 +32,48 @@ int run_timer(double       end_time,
 
     while (1) {
         // audio control
-        if (type == WORK){
-            // during work. play lofi except when alarm rings
+        if (type == WORK) {
             if (is_alarm_playing()) {
+                if (music_started) media_clear();
                 stop_lofi();
                 music_started = false;
             } else if (!music_started) {
                 play_lofi();
                 music_started = true;
+                if (is_lofi_playing()) media_update(is_muted());
             }
-            track_scroll += 10; // move these pixels per tick. the higher the faster
-        } else {
-            // during break.
-            if (music_started) {
-                stop_lofi();
-            }
-            music_started = false;
+            track_scroll += 10;
         }
 
         // Handle window events to keep the window responsive
         while (SDL_PollEvent(&event)) {
-            switch (event.type) {
-            case SDL_QUIT:
+            if (event.type == SDL_QUIT) {
+                media_clear();
+                stop_lofi();
                 return 1;
-            case SDL_KEYDOWN:
-                if (event.key.keysym.sym == 'm' || event.key.keysym.sym == 'M') toggle_mute();
-                if (event.key.keysym.sym == '[') adjust_volume(-8);
-                if (event.key.keysym.sym == ']') adjust_volume(+8);
-            } 
+            }
+
+            MediaCommand cmd = media_command(&event);
+            if (event.type == SDL_KEYDOWN) {
+                SDL_Keycode key = event.key.keysym.sym;
+                if (key == SDLK_m && !event.key.repeat) cmd = SWT_TOGGLE;
+                if (key == SDLK_LEFTBRACKET)  adjust_volume(-8);
+                if (key == SDLK_RIGHTBRACKET) adjust_volume(+8);
+            }
+
+            if (cmd == SWT_AUDIO_FAILED) {
+                media_clear();
+                continue;
+            }
+
+            if (cmd == SWT_TOGGLE ||
+                (cmd == SWT_PLAY  && is_muted()) ||
+                (cmd == SWT_PAUSE && !is_muted())) {
+                toggle_mute();
+                if (type == WORK && is_lofi_playing()) {
+                    media_update(is_muted());
+                }
+            }
         }
 
         double now = get_time_now();
@@ -94,6 +109,7 @@ int run_timer(double       end_time,
 
         SDL_Delay(500);
     }
+    if (type == WORK) media_clear();
     return 0;
 }
 

@@ -32,6 +32,8 @@ endif
 ifeq ($(UNAME_S),Darwin)
 	CC := clang
 	RPATH := -Wl,-rpath,@executable_path/../Frameworks
+	OTHER_LIBS += -framework Foundation -framework MediaPlayer
+	MEDIA_OBJ := media_macos.o
 endif
 
 ifeq ($(IS_WINDOWS),1)
@@ -56,7 +58,7 @@ endif
 INCLUDES := -I./include $(SDL_CFLAGS)
 LIBS     := $(SDL_LIBS) -lm $(OTHER_LIBS)
 
-OBJFILES := main.o cJSON.o settings.o pomodoro.o graphics.o music.o platform.o
+OBJFILES := main.o cJSON.o settings.o pomodoro.o graphics.o music.o platform.o $(MEDIA_OBJ)
 TARGET = study-with-this
 
 all: $(TARGET)
@@ -82,17 +84,22 @@ settings.o: src/settings.c
 cJSON.o: src/cJSON.c
 	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
 
-pomodoro.o: src/pomodoro.c
+pomodoro.o: src/pomodoro.c include/media.h
 	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
 
 graphics.o: src/graphics.c
 	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
 
-music.o: src/music.c
+music.o: src/music.c include/media.h
 	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
 
 platform.o: $(PLATFORM_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
+
+ifeq ($(UNAME_S),Darwin)
+media_macos.o: src/platform/media_macos.m include/media.h
+	$(CC) $(CFLAGS) $(INCLUDES) -fobjc-arc -fblocks -c $< -o $@
+endif
 
 .PHONY: app bundle dist fixup verify clean
 

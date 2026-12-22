@@ -1,4 +1,5 @@
 #include "music.h"
+#include "media.h"
 #include <time.h>
 #include <SDL.h>
 #include <SDL_mixer.h>
@@ -72,7 +73,7 @@ int init_audio(const Settings *settings) {
         set_audio_error("Audio system error: %s", mix_err);
         return 0;
     }
-    Mix_HookMusicFinished(play_lofi);
+    media_init();
 
     // Load alarm chunk
     alarm_chunk = Mix_LoadWAV(settings->alarm_sound);
@@ -180,21 +181,26 @@ void play_lofi(void) {
 
     Mix_Music *m = Mix_LoadMUS(lofi_paths[current_index]);
     if (!m) {
-        fprintf(stderr, "Mix_LoadMUS Error (%s): %s\n", lofi_paths[current_index], Mix_GetError());
+        fprintf(stderr, "Mix_LoadMUS Error (%s): %s\n",
+                lofi_paths[current_index], Mix_GetError());
+        media_failed();
         return;
     }
     current_music = m;
 
+    Mix_HookMusicFinished(play_lofi);
     if (Mix_PlayMusic(current_music, 0) == -1) {
         fprintf(stderr, "Mix_PlayMusic Error: %s\n", Mix_GetError());
+        stop_lofi();
+        media_failed();
         return;
     }
-
-    return;
 }
+
 
 void stop_lofi(void) {
     if (current_music) {
+        Mix_HookMusicFinished(NULL);
         Mix_HaltMusic();
         Mix_FreeMusic(current_music);
         current_music = NULL;
